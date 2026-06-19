@@ -1,0 +1,16 @@
+Billing Policy
+
+Subscriptions are billed monthly.
+
+Invoices are generated on the first day of each billing cycle.
+
+Refund Eligibility
+- Duplicate charges
+- Incorrect billing amounts
+- Service disruptions approved by support
+
+Refund Requests
+Refund requests must be submitted within 30 days.
+
+Sensitive Billing Issues
+Billing disputes require human review and escalation.

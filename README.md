@@ -1,0 +1,255 @@
+# Adsparkx AI Assignment — Persona-Adaptive Customer Support Agent
+
+## Project Overview
+
+This repository contains an AI-powered customer support agent that detects customer persona, retrieves knowledge base content, generates an adaptive response, and escalates to a human handoff when necessary.
+
+The system supports three personas:
+- Technical Expert
+- Frustrated User
+- Business Executive
+
+It is designed with a Retrieval-Augmented Generation (RAG) pipeline, persona-aware response generation, and configurable escalation logic.
+
+## Tech Stack
+
+- Python 3.11+
+- Streamlit for the web UI
+- ChromaDB for vector storage (optional)
+- Google Gemini SDK (`google-genai`) for LLM classification and generation
+- `sentence-transformers` for local embedding fallback
+- `pypdf` for PDF ingestion
+- `dotenv` for environment configuration
+- `pytest` for testing
+
+### Key dependencies
+
+- `google-genai>=0.1.0`
+- `streamlit>=1.30.0`
+- `chromadb>=0.4.0`
+- `langchain>=0.1.0`
+- `pypdf>=3.0.0`
+- `python-dotenv>=1.0.0`
+- `sentence-transformers>=2.2.2`
+- `pytest>=7.0.0`
+
+## Architecture
+
+User Query → Persona Detection → Retrieval → Response Generation → Escalation Check → Human Handoff
+
+```text
++------------+     +-----------------+     +--------------+     +----------------+     +------------------+
+| User Input | --> | Persona Classif | --> | RAG Retrieval | --> | Response Gen   | --> | Escalation Check |
++------------+     +-----------------+     +--------------+     +----------------+     +------------------+
+                                                           |                               |
+                                                           v                               v
+                                                   +-------------------+         +-----------------------+
+                                                   | Knowledge Base DB |         | Handoff Summary JSON  |
+                                                   +-------------------+         +-----------------------+
+```
+
+## Persona Detection Strategy
+
+Persona classification is implemented in `src/classifier.py`.
+
+- Primary method: Google Gemini model if `GEMINI_API_KEY` is available.
+- Fallback method: keyword-based heuristic.
+
+### Persona rules
+
+- **Technical Expert**: detects API, header, token, config, stacktrace, error language.
+- **Frustrated User**: detects emotional tone, billing, refund, urgent complaints.
+- **Business Executive**: detects impact, uptime, timeline, ROI, operations phrases.
+
+If the LLM call fails, the fallback classifier returns one of the three personas based on keywords and urgency.
+
+## RAG Pipeline Design
+
+The retrieval pipeline is implemented in `src/rag_pipeline.py`.
+
+### Document ingestion
+
+- Loads files from `data/`
+- Supports `.md`, `.txt`, and `.pdf`
+- Includes at least one PDF document: `data/password_reset_guide.pdf`
+- Uses a chunking strategy with overlap to improve retrieval relevance
+
+### Chunking strategy
+
+- Uses `langchain.text_splitter.RecursiveCharacterTextSplitter` when available
+- Otherwise falls back to a simple fixed-size splitter
+- Configurable chunk size and overlap via environment variables
+
+### Embedding model
+
+- Primary: Gemini embedding model via `EMBEDDING_MODEL`
+- Fallback: `sentence-transformers` local model `all-MiniLM-L6-v2`
+- Last resort: a simple length-derived vector when embedding libraries are unavailable
+
+### Vector store
+
+- Primary: ChromaDB persistent collection at `CHROMA_DB_DIR`
+- Fallback: in-memory vector store with cosine-like scoring
+
+### Retrieval strategy
+
+- Uses top-k retrieval with configurable `top_k` from the UI
+- Returns document text and source metadata for grounding responses
+
+## Adaptive Response Generation
+
+The adaptive response generator is implemented in `src/generator.py`.
+
+### Persona-specific tone
+
+- **Technical Expert**: detailed, technical, root-cause oriented
+- **Frustrated User**: empathetic, simple, reassuring, action-oriented
+- **Business Executive**: concise, impact-focused, minimal jargon
+
+### Grounded generation
+
+- The generator builds a prompt that includes only retrieved source text.
+- If Gemini generation fails, it falls back to a deterministic grounded answer constructed from retrieved chunks.
+- The code explicitly avoids hallucination by anchoring responses to retrieved content.
+
+## Escalation Logic
+
+Escalation is triggered when:
+
+- No relevant context is found
+- Retrieval confidence is below threshold
+- The system cannot confidently answer from retrieved content
+
+### Configuration
+
+- `CONFIDENCE_THRESHOLD` is defined in `src/config.py` and defaults to `0.45`
+- `GEMINI_MODEL` and `EMBEDDING_MODEL` are configurable via environment variables
+
+### Human handoff summary
+
+When escalation occurs, the system creates a structured handoff summary including:
+- Detected persona
+- User issue summary
+- Documents used
+- Attempted steps or recommended actions
+
+This summary is generated by `src/generator.py` and `src/escalator.py`.
+
+## User Interfaces
+
+### CLI
+
+Run the command-line chatbot with:
+
+```bash
+python app.py --cli
+```
+
+This prints:
+- user message
+- detected persona
+- retrieved sources
+- adaptive response
+- escalation status
+
+### Streamlit UI
+
+Run the web interface with:
+
+```bash
+streamlit run streamlit_app.py
+```
+
+The UI displays:
+- user message input
+- persona detection results
+- retrieved sources and confidence
+- generated response
+- escalation warning and handoff summary when triggered
+
+## Setup Instructions
+
+1. Create and activate a Python virtual environment:
+
+```bash
+python -m venv venv
+venv\Scripts\activate
+```
+
+2. Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+3. Create a `.env` file in the repository root and set the following variables as needed:
+
+```env
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=gemini-2.5-flash-preview-09-2025
+EMBEDDING_MODEL=gemini-2.5-embed
+CHROMA_DB_DIR=./chroma_db
+CHUNK_SIZE=500
+CHUNK_OVERLAP=50
+```
+
+4. Run the CLI or Streamlit UI.
+
+## Environment Variables
+
+- `GEMINI_API_KEY`: required to use Google Gemini for classification and generation
+- `GEMINI_MODEL`: Gemini model for text generation (default `gemini-2.5-flash-preview-09-2025`)
+- `EMBEDDING_MODEL`: Gemini embedding model (default `gemini-2.5-embed`)
+- `CHROMA_DB_DIR`: ChromaDB persistence directory
+- `CHUNK_SIZE`: maximum chunk size for document splitting
+- `CHUNK_OVERLAP`: overlap size for chunk splitting
+
+## Example Queries
+
+- "Where is the guide to clear cookies? It's been an hour and nothing is loading on your interface!"
+- "What are the header parameter requirements for your bearer token auth implementation?"
+- "Our operational uptime is decreasing. We need a timeline of when billing disputes are resolved."
+- "I'm experiencing an issue with your database integration that's causing internal errors."
+- "My billing statement has unexpected duplicate charges. I demand an immediate refund!"
+
+## Known Limitations
+
+- The system does not maintain long-term multi-turn conversation memory.
+- Gemini API calls may fail if no valid API key or unsupported model is used.
+- The fallback grounding strategy is simple and may be less fluent than a full LLM answer.
+- The `src/escalator.py` module provides escalation helpers, but escalation is primarily driven by `src/generator.py`.
+- Sensitive issue detection is limited to confidence threshold checks and keyword matching in the current code.
+
+## Files of Interest
+
+- `src/classifier.py` — persona classification
+- `src/rag_pipeline.py` — document ingestion, embedding, and retrieval
+- `src/generator.py` — persona-aware response generation and escalation
+- `src/escalator.py` — escalation logic and handoff summary helpers
+- `app.py` — CLI interface
+- `streamlit_app.py` — Streamlit interface
+
+## Knowledge Base
+
+The `data/` directory contains 20+ support articles in Markdown, TXT, and PDF format, including:
+- `password_reset_guide.pdf` (PDF)
+- `billing_policy.txt`
+- `api_authentication.md`
+- `cloud_integration.md`
+
+These documents are used for RAG retrieval and grounding.
+
+## Testing
+
+Run tests with:
+
+```bash
+pytest -q
+```
+
+## Notes
+
+- The project provides a working end-to-end prototype for a persona-adaptive support agent.
+- It supports both CLI and web UI modes.
+- The design is intentionally flexible so the RAG backend can use ChromaDB or a local in-memory fallback.
+

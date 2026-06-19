@@ -1,0 +1,5 @@
+Q: How do I reset my password?
+A: Follow the password_reset_guide.pdf instructions.
+
+Q: What is your uptime SLA?
+A: See uptime_policy.md
