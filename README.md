@@ -228,6 +228,9 @@ CHUNK_OVERLAP=50
 - `src/escalator.py` — escalation logic and handoff summary helpers
 - `app.py` — CLI interface
 - `streamlit_app.py` — Streamlit interface
+- `docs/architecture.md` — architecture overview
+- `docs/usage.md` — usage and environment setup
+- `docs/persona_detection.md` — persona classification strategy
 
 ## Knowledge Base
 
