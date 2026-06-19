@@ -66,7 +66,8 @@ def main():
             retrieved_context = pipeline.retrieve_context(user_input, top_k=top_k)
             response = generate_adaptive_response(user_input, persona_result.get('persona'), retrieved_context)
 
-        render_response(persona_result, retrieved_context, response)
+        with st.container():
+            render_response(persona_result, retrieved_context, response)
 
 
 if __name__ == '__main__':
