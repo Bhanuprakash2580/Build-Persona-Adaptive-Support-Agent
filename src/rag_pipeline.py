@@ -65,8 +65,8 @@ class LocalRAGPipeline:
                 except Exception:
                     self._local_embedding_failed = True
 
-        # last resort: shallow hash-based vector (not useful for real retrieval)
-        return [float(len(text) % 100)]
+        # last resort: shallow length-based vector when all embedding providers fail
+        return [float(len(text) % 100), float(len(text) // 100)]
 
     def _split_text(self, text: str) -> List[str]:
         if RecursiveCharacterTextSplitter:
